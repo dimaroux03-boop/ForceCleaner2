@@ -9,3 +9,6 @@
 
 ## Доработка 11.0
 Компактные строки, размеры в dp, кэш иконок (64), блокировка кнопок во время операций, результат очистки в строке состояния вместо Toast, отмена собственных уведомлений после операции. Уведомления других приложений напрямую не удаляются; force-stop обычно снимает их, но поведение зависит от Android. Уведомление самого Shizuku не затрагивается. Добавлен workflow GitHub Actions; распакуйте весь архив, включая .github, в корень репозитория. Сборка и тестирование не выполнены: локально нет Android SDK и Gradle.
+
+## 12.0
+Add the Очистка tile from Android Quick Settings edit mode after opening Force Cleaner and granting Shizuku access. Tap to stop running non-system apps. Force-stop can interrupt background tasks and notifications. The tile does not clear cache or dismiss notifications belonging to arbitrary apps. Keep Shizuku running. Tile execution depends on Android service lifecycle; device testing is required.
