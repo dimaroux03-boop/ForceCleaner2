@@ -12,3 +12,6 @@
 
 ## 12.0
 Add the Очистка tile from Android Quick Settings edit mode after opening Force Cleaner and granting Shizuku access. Tap to stop running non-system apps. Force-stop can interrupt background tasks and notifications. The tile does not clear cache or dismiss notifications belonging to arbitrary apps. Keep Shizuku running. Tile execution depends on Android service lifecycle; device testing is required.
+
+## 13.0
+AMOLED cards, custom searchable whitelist with app icons and switches. Existing Shizuku and tile logic retained.
