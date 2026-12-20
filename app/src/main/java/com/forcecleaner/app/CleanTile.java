@@ -63,7 +63,7 @@ public class CleanTile extends TileService {
    protect.addAll(getSharedPreferences("cleaner",0).getStringSet("whitelist",Collections.emptySet()));
    for (ApplicationInfo a : pm.getInstalledApplications(0)) {
     if (Thread.currentThread().isInterrupted()) break;
-    if (!running.contains(a.packageName) || protect.contains(a.packageName) || a.uid%100000 < 10000 || (a.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_PERSISTENT | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) continue;
+    if (!running.contains(a.packageName) || protect.contains(a.packageName) || getSharedPreferences("cleaner",0).getStringSet("whitelist",Collections.emptySet()).contains(a.packageName) || a.uid%100000 < 10000 || (a.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_PERSISTENT | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) continue;
     try { if (remote.stop(a.packageName,user).trim().isEmpty()) ok++; else fail++; } catch (Exception e) { fail++; }
    }
    final String result = "Стоп: " + ok + (fail > 0 ? " / ошибки: " + fail : "");
