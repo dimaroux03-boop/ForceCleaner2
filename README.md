@@ -1,14 +1,18 @@
-# ZetCleaner 1.0 — candidate
+# ZetCleaner 2.0 — candidate
 Android 8+, Java, Shizuku 13.1.5. Application ID unchanged. 
 - Automatic visible-window and recent-task protection (both on by default); per-app Auto / Always / Never, previous whitelist retained. Critical system apps, launcher and keyboard remain protected.
 - Main screen and quick-settings tile share rules; guarded service rechecks tasks immediately before force-stop. Unavailable task data blocks automatic stops. Older Android may conservatively protect additional activity-stack entries; raw recents can include hidden tasks. Task changes between check and stop are not atomic.
 - RAM uses RSS from process diagnostics, not unique PSS; shared memory can be counted more than once. Installed package size uses base/split APK sizes; optional Android usage-access permission enables full storage detail per app.
 - Dedicated searchable permanent whitelist with immediate saving, protected-only filter, available without Shizuku. Turning off permanent protection restores Auto. Existing preferences retained.
 - Unified true-black AMOLED monochrome UI, compact single-action rows, expandable scope/sort filter, memory bar, remembered sorting, sort/search, all-installed view, individual protection, manual cleanup and before/after available RAM delta (not attributed uniquely to cleaner). No cleanup history and no automatic background cleaning.
-- Force-stop can interrupt notifications and background work. Build: GitHub Actions / Build APK / ZetCleaner-1.0-AMOLED artifact. Debug signing may differ from existing APK. Unit tests cover task parser and fail-closed rules. Device tests are required, particularly on OxygenOS.
+- Force-stop can interrupt notifications and background work. Build: GitHub Actions / Build APK / ZetCleaner-2.0-Performance artifact. Debug signing may differ from existing APK. Unit tests cover task parser and fail-closed rules. Device tests are required, particularly on OxygenOS.
 
 - Explicit single-app system force-stop with confirmation, only for nonessential system packages; never included in bulk/tile cleanup. The manual action bypasses automatic task protection once, but not the permanent whitelist or essential-component checks. OEM-specific dependencies can still be affected; device testing required.
 
 ## Recommended one-tap cleanup
 Only exact allowlisted optional system packages (OnePlus Store, Community, Red Cable Club and ColorOS Compass) that are currently running. It never uses the broad manual system bypass. It respects permanent protection and always checks visible and recent tasks before each stop, even if general automatic protection is disabled; unknown task state skips cleanup. No uninstall or permanent disable. Whitelist now includes nonessential system apps.
 Sources: https://github.com/OutrageousStorm/android-debloat-lists/blob/main/lists/oneplus.txt ; https://technastic.com/oneplus-bloatware-list-oxygen-os-debloater/ ; https://uad.ng/debloat-lists/ ; https://developer.android.com/about/versions/15/behavior-changes-all . These community lists describe optional packages, not device-specific guarantees. Weather, game tools, media, cloud, account, update and security services are intentionally excluded from one-tap cleanup.
+
+## Performance Edition
+Metadata cache (package paths and locale), reused main-list rows, debounced search, refresh throttling on resume, separate detail/whitelist executor, bounded reconnect attempts while visible, cancellation between force-stop commands, and a process-wide cleanup lease shared by activity and tile. Cleanup still rechecks protected tasks per stop. Accepted commands and subsequently detected processes are reported separately; RAM delta is system-wide. Per-app details request PSS only when available, limited to 8 detected PIDs with a repeat process check. RSS remains the fast list metric. No periodic monitoring or cleanup history. Benchmark and device verification remain required.
+Android PSS reference: https://developer.android.com/tools/dumpsys and https://developer.android.com/topic/performance/memory/guide/concepts .

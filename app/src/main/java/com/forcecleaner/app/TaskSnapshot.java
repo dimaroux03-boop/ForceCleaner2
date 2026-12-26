@@ -34,7 +34,7 @@ final class TaskSnapshot {
    if(current!=null){current.addAll(packages(line));all.addAll(current);}
   }
   if(current!=null&&current.isEmpty())return null;
-  if(current==null&&raw.contains("Recent tasks:"))return null;
+  if(current==null&&!raw.contains("(nothing)")&&!raw.contains("No recent tasks"))return null;
   return all;
  }
  static final class State {

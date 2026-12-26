@@ -17,7 +17,7 @@ public class CleanTile extends TileService {
  private boolean bound;
  private volatile int generation;
  private String label = "Очистка";
- private final Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(new ComponentName("com.forcecleaner.taskmanager", TaskService.class.getName())).daemon(false).processNameSuffix("tiletasks").version(2);
+ private final Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(new ComponentName("com.forcecleaner.taskmanager", TaskService.class.getName())).daemon(false).processNameSuffix("tiletasks").version(3);
  private final ServiceConnection connection = new ServiceConnection() {
   public void onServiceConnected(ComponentName name, IBinder binder) {
    if (!busy || destroyed) return;
@@ -38,6 +38,7 @@ public class CleanTile extends TileService {
  }
  private void start() {
   if (busy || destroyed) return;
+  if(CleanupGate.busy()){label="Уже выполняется";update();handler.postDelayed(()->{if(!busy&&!destroyed){label="Очистка";update();}},3000);return;}
   try {
    if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
     label = "Откройте ZetCleaner"; update(); return;
@@ -49,18 +50,20 @@ public class CleanTile extends TileService {
  }
  private void clean(ITasks remote, int token) {
   int ok = 0, fail = 0;
-  try {
+  CleanupGate.Lease lease=CleanupGate.acquire();if(lease==null){handler.post(()->{if(busy&&generation==token)finish("Уже выполняется");});return;}
+  try (CleanupGate.Lease ignored=lease) {
    int user = android.os.Process.myUid()/100000;
    Map<String,Protection.Proc> running=Protection.processes(remote.processes(),user);
    PackageManager pm=getPackageManager();
    Set<String> critical=Protection.critical(this);
    TaskSnapshot.State state=TaskSnapshot.State.decode(remote.tasks());
-   for(ApplicationInfo a:pm.getInstalledApplications(0)){
+   ArrayList<ApplicationInfo> apps=new ArrayList<>(pm.getInstalledApplications(0));apps.sort(Comparator.comparingLong((ApplicationInfo a)->running.containsKey(a.packageName)?running.get(a.packageName).rss:-1).reversed());
+   for(ApplicationInfo a:apps){
     if(Thread.currentThread().isInterrupted()||destroyed||!busy||generation!=token)break;
     if(!running.containsKey(a.packageName)||Protection.blocked(this,a,critical,state))continue;
     try{String r=Protection.stop(this,remote,a,user);if(r.trim().isEmpty())ok++;else if(!r.startsWith("SKIP"))fail++;}catch(Exception e){fail++;}
    }
-   final String result = "Стоп: " + ok + (fail > 0 ? " / ошибки: " + fail : "");
+   final String result = "Команд: " + ok + (fail > 0 ? " / ошибки: " + fail : "");
    handler.post(() -> { if (busy && generation == token) finish(result); });
   } catch (Exception e) { handler.post(() -> { if (busy && generation == token) finish("Ошибка очистки"); }); }
  }

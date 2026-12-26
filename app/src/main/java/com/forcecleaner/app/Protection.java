@@ -58,17 +58,17 @@ final class Protection {
   int m=mode(c,current.packageName);if(m==ALWAYS)return "SKIP: manual";
   return remote.stopGuarded(current.packageName,user,m==AUTO&&active(c),m==AUTO&&recent(c));
  }
- static final class Proc {long rss;String pids="";}
+ static final class Proc {long rss;boolean unknown;final ArrayList<Integer> ids=new ArrayList<>();String pids="";}
  static Map<String,Proc> processes(String raw,int user){
   if(raw==null||raw.startsWith("ERROR:")||!raw.contains("RSS"))throw new IllegalStateException("Нет данных процессов");
   Map<String,Proc> result=new HashMap<>();
   for(String l:raw.split("\\n")){
    String[] x=l.trim().split("\\s+",4);if(x.length!=4)continue;
-   try{int uid=Integer.parseInt(x[0]);int pid=Integer.parseInt(x[1]);long rss=Long.parseLong(x[2]);if(uid/100000!=user||rss<0)continue;
-    String name=x[3].split(":",2)[0];Proc p=result.get(name);if(p==null){p=new Proc();result.put(name,p);}p.rss+=rss*1024L;p.pids+=(p.pids.isEmpty()?"":", ")+pid;
+   try{int uid=MemoryParser.uid(x[0]);int pid=Integer.parseInt(x[1]);if(uid<0||uid/100000!=user||pid<=0)continue;long rss;try{rss=Long.parseLong(x[2]);}catch(NumberFormatException e){rss=-1;}
+    String name=x[3].split(":",2)[0];Proc p=result.get(name);if(p==null){p=new Proc();result.put(name,p);}if(p.ids.contains(pid))continue;p.ids.add(pid);if(rss<0)p.unknown=true;else p.rss+=rss*1024L;p.pids+=(p.pids.isEmpty()?"":", ")+pid;
    }catch(NumberFormatException ignored){}
   }
-  if(result.isEmpty())throw new IllegalStateException("Не удалось прочитать процессы");
+  if(result.isEmpty())throw new IllegalStateException("Не удалось прочитать процессы");for(Proc proc:result.values())if(proc.unknown)proc.rss=-1;
   return result;
  }
 }
