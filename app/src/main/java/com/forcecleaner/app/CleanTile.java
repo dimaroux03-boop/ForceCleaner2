@@ -39,7 +39,7 @@ public class CleanTile extends TileService {
   if (busy || destroyed) return;
   try {
    if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-    label = "Откройте Force Cleaner"; update(); return;
+    label = "Откройте ZetCleaner"; update(); return;
    }
    busy = true; label = "Очистка…"; update(); int token = ++generation;
    bound = true; Shizuku.bindUserService(args, connection);
