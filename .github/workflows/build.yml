@@ -2,8 +2,12 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
+    branches: [main]
+permissions:
+  contents: read
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,9 +21,32 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Test and compile
+        run: gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon
+      - name: Sign with permanent ZetCleaner key
+        env:
+          ZET_SIGNING_KEY_B64: ${{ secrets.ZET_SIGNING_KEY_B64 }}
+          ZET_SIGNING_PASSWORD: ${{ secrets.ZET_SIGNING_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$ZET_SIGNING_KEY_B64" || -z "$ZET_SIGNING_PASSWORD" ]]; then
+            echo "::error::Configure repository Actions secrets ZET_SIGNING_KEY_B64 and ZET_SIGNING_PASSWORD. No temporary-signed APK will be published."
+            exit 1
+          fi
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' "$ZET_SIGNING_KEY_B64" | base64 --decode > "$work/zetcleaner.p12"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p dist
+          "$tools/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$work/aligned.apk"
+          "$tools/apksigner" sign --ks "$work/zetcleaner.p12" --ks-type PKCS12 --ks-key-alias zetcleaner --ks-pass env:ZET_SIGNING_PASSWORD --key-pass env:ZET_SIGNING_PASSWORD --out dist/ZetCleaner.apk "$work/aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs dist/ZetCleaner.apk > "$work/verification.txt"
+          cat "$work/verification.txt"
+          grep -Fqi 'certificate SHA-256 digest: 1e9365acd10243a446d03214caba5985fb833e7130b098f86d91130a5131962b' "$work/verification.txt" || { echo "::error::Unexpected signing certificate; refusing to publish APK"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
-          name: ZetCleaner-2.0-Performance
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ZetCleaner-2.0-Performance-signed
+          path: dist/ZetCleaner.apk
           if-no-files-found: error
