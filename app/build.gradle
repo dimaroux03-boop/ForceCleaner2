@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
  namespace 'com.forcecleaner.app'
  compileSdk 35
- defaultConfig { applicationId 'com.forcecleaner.taskmanager'; minSdk 26; targetSdk 32; versionCode 1500; versionName '3.0' }
+ defaultConfig { applicationId 'com.forcecleaner.taskmanager'; minSdk 26; targetSdk 32; versionCode 1501; versionName '1.0' }
  buildFeatures { aidl true }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

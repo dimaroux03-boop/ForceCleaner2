@@ -8,7 +8,7 @@ final class Protection {
  static final String[] MODES={"Авто","Всегда","Без защиты"};
  static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("cleaner",0);}
  static Set<String> set(Context c,String key){return new HashSet<>(prefs(c).getStringSet(key,Collections.emptySet()));}
- static int mode(Context c,String pkg){return set(c,"whitelist").contains(pkg)?ALWAYS:set(c,"unprotected").contains(pkg)?NEVER:AUTO;}
+ static int mode(Context c,String pkg){return prefs(c).getStringSet("whitelist",Collections.emptySet()).contains(pkg)?ALWAYS:prefs(c).getStringSet("unprotected",Collections.emptySet()).contains(pkg)?NEVER:AUTO;}
  static synchronized void mode(Context c,String pkg,int m){
   Set<String> yes=set(c,"whitelist"),no=set(c,"unprotected");yes.remove(pkg);no.remove(pkg);
   if(m==ALWAYS)yes.add(pkg);if(m==NEVER)no.add(pkg);
