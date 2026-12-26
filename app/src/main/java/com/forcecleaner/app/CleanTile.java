@@ -13,10 +13,11 @@ import rikka.shizuku.Shizuku;
 public class CleanTile extends TileService {
  private final Handler handler = new Handler(Looper.getMainLooper());
  private final ExecutorService worker = Executors.newSingleThreadExecutor();
- private boolean busy, bound, destroyed;
- private int generation;
+ private volatile boolean busy, destroyed;
+ private boolean bound;
+ private volatile int generation;
  private String label = "Очистка";
- private final Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(new ComponentName("com.forcecleaner.taskmanager", TaskService.class.getName())).daemon(false).processNameSuffix("tiletasks").version(1);
+ private final Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(new ComponentName("com.forcecleaner.taskmanager", TaskService.class.getName())).daemon(false).processNameSuffix("tiletasks").version(2);
  private final ServiceConnection connection = new ServiceConnection() {
   public void onServiceConnected(ComponentName name, IBinder binder) {
    if (!busy || destroyed) return;
@@ -50,21 +51,14 @@ public class CleanTile extends TileService {
   int ok = 0, fail = 0;
   try {
    int user = android.os.Process.myUid()/100000;
-   String raw = remote.processes(); if (raw.startsWith("ERROR:")) throw new IllegalStateException(raw);
-   Set<String> running = new HashSet<>();
-   for (String line : raw.split("\n")) {
-    String[] x = line.trim().split("\\s+",3); if (x.length != 3) continue;
-    try { if (Integer.parseInt(x[0])/100000 == user) running.add(x[2].split(":",2)[0]); } catch (NumberFormatException ignored) {}
-   }
-   PackageManager pm = getPackageManager();
-   Set<String> protect = new HashSet<>(Arrays.asList(getPackageName(), "moe.shizuku.privileged.api", "android", "com.android.systemui", "com.android.phone", "com.android.settings", "com.android.permissioncontroller", "com.google.android.permissioncontroller"));
-   for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0)) protect.add(r.activityInfo.packageName);
-   String ime = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD); if (ime != null) protect.add(ime.split("/")[0]);
-   protect.addAll(getSharedPreferences("cleaner",0).getStringSet("whitelist",Collections.emptySet()));
-   for (ApplicationInfo a : pm.getInstalledApplications(0)) {
-    if (Thread.currentThread().isInterrupted()) break;
-    if (!running.contains(a.packageName) || protect.contains(a.packageName) || getSharedPreferences("cleaner",0).getStringSet("whitelist",Collections.emptySet()).contains(a.packageName) || a.uid%100000 < 10000 || (a.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_PERSISTENT | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) continue;
-    try { if (remote.stop(a.packageName,user).trim().isEmpty()) ok++; else fail++; } catch (Exception e) { fail++; }
+   Map<String,Protection.Proc> running=Protection.processes(remote.processes(),user);
+   PackageManager pm=getPackageManager();
+   Set<String> critical=Protection.critical(this);
+   TaskSnapshot.State state=TaskSnapshot.State.decode(remote.tasks());
+   for(ApplicationInfo a:pm.getInstalledApplications(0)){
+    if(Thread.currentThread().isInterrupted()||destroyed||!busy||generation!=token)break;
+    if(!running.containsKey(a.packageName)||Protection.blocked(this,a,critical,state))continue;
+    try{String r=Protection.stop(this,remote,a,user);if(r.trim().isEmpty())ok++;else if(!r.startsWith("SKIP"))fail++;}catch(Exception e){fail++;}
    }
    final String result = "Стоп: " + ok + (fail > 0 ? " / ошибки: " + fail : "");
    handler.post(() -> { if (busy && generation == token) finish(result); });

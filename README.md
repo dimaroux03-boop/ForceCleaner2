@@ -1,13 +1,7 @@
-# ZetCleaner 2.0 Final — candidate
-Android 8+, Shizuku, Java. versionCode 1400, applicationId unchanged.
-AMOLED, compact rows, optional technical details, searchable whitelist with icons and protected-only filter, whitelist count, custom icons. System and updated system apps cannot be stopped through the main screen. Tile retains user-app-only cleanup and rechecks whitelist. Force-stop is not cache deletion and may interrupt messages, alarms and background work. Shizuku must be running. No permanent cleaner notification.
-
-## Build
-Extract into repository root, including .github. GitHub Actions / Build APK / artifact Force-Cleaner-2.0 (legacy workflow name). Debug signing may differ from previous builds. If so, uninstalling old version removes local whitelist/settings. No SDK or Gradle available locally; compilation and device tests pending.
-
-## Test checklist
-- Open with Shizuku disabled, then grant permission and refresh.
-- Protect an app, save, reopen whitelist and search/filter.
-- Verify protected app survives main and tile cleanup; verify system apps cannot be stopped.
-- Verify details toggle, empty search, tile feedback and no persistent cleaner notification.
-- Verify APK version 2.0 and update signature compatibility.
+# ZetCleaner 3.0 — candidate
+Android 8+, Java, Shizuku 13.1.5. Application ID unchanged. 
+- Automatic visible-window and recent-task protection (both on by default); per-app Auto / Always / Never, previous whitelist retained. Critical system apps, launcher and keyboard remain protected.
+- Main screen and quick-settings tile share rules; guarded service rechecks tasks immediately before force-stop. Unavailable task data blocks automatic stops. Older Android may conservatively protect additional activity-stack entries; raw recents can include hidden tasks. Task changes between check and stop are not atomic.
+- RAM uses RSS from process diagnostics, not unique PSS; shared memory can be counted more than once. Installed package size uses base/split APK sizes; optional Android usage-access permission enables full storage detail per app.
+- AMOLED UI, sort/search, all-installed view, individual protection, manual cleanup and before/after available RAM delta (not attributed uniquely to cleaner). No cleanup history and no automatic background cleaning.
+- Force-stop can interrupt notifications and background work. Build: GitHub Actions / Build APK / ZetCleaner-3.0 artifact. Debug signing may differ from existing APK. Unit tests cover task parser and fail-closed rules. Device tests are required, particularly on OxygenOS.
