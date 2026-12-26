@@ -60,7 +60,7 @@ public class CleanTile extends TileService {
    ArrayList<ApplicationInfo> apps=new ArrayList<>(pm.getInstalledApplications(0));apps.sort(Comparator.comparingLong((ApplicationInfo a)->running.containsKey(a.packageName)?running.get(a.packageName).rss:-1).reversed());
    for(ApplicationInfo a:apps){
     if(Thread.currentThread().isInterrupted()||destroyed||!busy||generation!=token)break;
-    if(!running.containsKey(a.packageName)||Protection.blocked(this,a,critical,state))continue;
+    if(Protection.forApp(running,a)==null||Protection.blocked(this,a,critical,state))continue;
     try{String r=Protection.stop(this,remote,a,user);if(r.trim().isEmpty())ok++;else if(!r.startsWith("SKIP"))fail++;}catch(Exception e){fail++;}
    }
    final String result = "Команд: " + ok + (fail > 0 ? " / ошибки: " + fail : "");

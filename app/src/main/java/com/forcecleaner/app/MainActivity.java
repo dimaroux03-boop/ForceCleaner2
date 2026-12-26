@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
  String bytes(long value){return value<0?"—":Formatter.formatShortFileSize(this,value);}
  void ramInfo(){ActivityManager.MemoryInfo m=new ActivityManager.MemoryInfo();getSystemService(ActivityManager.class).getMemoryInfo(m);ram.setText(bytes(m.totalMem-m.availMem)+" / "+bytes(m.totalMem));if(memoryBar!=null)memoryBar.setProgress(m.totalMem>0?(int)(100.0*(m.totalMem-m.availMem)/m.totalMem):0);}
  void setBusy(boolean b){busy=b;refresh.setEnabled(!b||cleaning);refresh.setText(cleaning?"Отмена":"Обновить");clean.setEnabled(!b&&service!=null);if(recommendedButton!=null)recommendedButton.setEnabled(!b&&service!=null);if(adapter!=null)adapter.notifyDataSetChanged();}
- void disconnect(String message){service=null;cancelRequested=true;boolean wasBound=bound;bound=false;if(wasBound)try{Shizuku.unbindUserService(args,connection,true);}catch(Exception ignored){}tasks=new TaskSnapshot.State(null,null);if(!closed){status.setText(message);if(resumed&&reconnectAttempts<3){handler.removeCallbacks(reconnect);handler.postDelayed(reconnect,1500);}clean.setEnabled(false);if(recommendedButton!=null)recommendedButton.setEnabled(false);if(adapter!=null)adapter.notifyDataSetChanged();}}
+ void disconnect(String message){service=null;cancelRequested=true;boolean wasBound=bound;bound=false;if(wasBound)try{Shizuku.unbindUserService(args,connection,true);}catch(Exception ignored){}tasks=new TaskSnapshot.State(null,null);if(!closed){for(Item i:items){i.running=false;i.rss=-1;}filter();status.setText(message);if(resumed&&reconnectAttempts<3){handler.removeCallbacks(reconnect);handler.postDelayed(reconnect,1500);}clean.setEnabled(false);if(recommendedButton!=null)recommendedButton.setEnabled(false);if(adapter!=null)adapter.notifyDataSetChanged();}}
  @Override public void onCreate(Bundle b){super.onCreate(b);user=android.os.Process.myUid()/100000;
   LinearLayout root=column();root.setBackgroundColor(BG);root.setPadding(dp(16),dp(8),dp(16),dp(6));root.setFocusableInTouchMode(true);setContentView(root);root.requestFocus();
   getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
@@ -96,11 +96,11 @@ public class MainActivity extends Activity {
   Map<String,Protection.Proc> procs=Collections.emptyMap();TaskSnapshot.State snapshot=new TaskSnapshot.State(null,null);String error="";
   if(remote!=null){try{procs=Protection.processes(remote.processes(),user);}catch(Exception e){error="Нет данных ОЗУ";}try{snapshot=TaskSnapshot.State.decode(remote.tasks());}catch(Exception e){error="Нет данных задач";}}
   ArrayList<Item> result=new ArrayList<>();Set<String> hard;
-  try{hard=Protection.critical(this);for(AppCatalog.Entry e:AppCatalog.load(this))result.add(item(e,procs.get(e.app.packageName)));}
+  try{hard=Protection.critical(this);for(AppCatalog.Entry e:AppCatalog.load(this))result.add(item(e,Protection.forApp(procs,e.app)));}
   catch(Exception e){runOnUiThread(()->{if(!closed){setBusy(false);status.setText("Ошибка чтения приложений");}});return;}
   final TaskSnapshot.State state=snapshot;final String issue=error;
   runOnUiThread(()->{if(closed)return;items.clear();items.addAll(result);critical=hard;lastRefresh=SystemClock.elapsedRealtime();tasks=remote==service?state:new TaskSnapshot.State(null,null);if(remote!=service){for(Item i:items){i.running=false;i.rss=-1;}}ramInfo();setBusy(false);filter();
-   status.setText(service==null?"Shizuku не подключён":(completion.isEmpty()?"":completion+" · ")+(issue.isEmpty()?(tasks.active==null||tasks.recent==null?"Часть данных задач недоступна":"Shizuku подключён"):issue));completion="";
+   status.setText((completion.isEmpty()?"":completion+" · ")+(service==null?"Shizuku не подключён":issue.isEmpty()?(tasks.active==null||tasks.recent==null?"Часть данных задач недоступна":"Shizuku подключён"):issue));completion="";
    if(remote!=service&&service!=null)reload();});
  });}
  String reason(Item i){if(Protection.essential(i.app,critical))return "Критический компонент";if(Protection.system(i.app))return Protection.manualSystemAllowed(this,i.app,critical)?(RecommendedApps.contains(i.app.packageName)?"Рекомендуемое · системное":"Системная защита · вручную"):"В белом списке";int m=Protection.mode(this,i.app.packageName);if(m==Protection.ALWAYS)return "Защищено вручную";if(m==Protection.NEVER)return "Без защиты";String p=i.app.packageName;if(Protection.active(this)&&tasks.active!=null&&tasks.active.contains(p))return "Открытое окно";if(Protection.recent(this)&&tasks.recent!=null&&tasks.recent.contains(p))return "Недавняя задача";if(Protection.active(this)&&tasks.active==null||Protection.recent(this)&&tasks.recent==null)return "Защита: нет данных задач";return i.running?"Фоновый процесс":"Не обнаружено";}
@@ -113,6 +113,14 @@ public class MainActivity extends Activity {
  int measureContent(View content){int w=getResources().getDisplayMetrics().widthPixels-dp(56);content.measure(View.MeasureSpec.makeMeasureSpec(Math.max(w,dp(100)),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));return content.getMeasuredHeight()+dp(12);}
  Dialog panel(String title,LinearLayout content){Dialog d=new Dialog(this);LinearLayout body=column();body.setBackground(bg(SURFACE,14));body.setPadding(dp(16),dp(18),dp(16),dp(12));TextView head=text(title,23,FG);head.setTypeface(Typeface.DEFAULT,Typeface.BOLD);body.addView(head);ScrollView sc=new ScrollView(this);sc.addView(content);LinearLayout.LayoutParams scrollParams=new LinearLayout.LayoutParams(-1,-2);scrollParams.topMargin=dp(12);body.addView(sc,scrollParams);int maxHeight=Math.round(getResources().getDisplayMetrics().heightPixels*0.68f);sc.setLayoutParams(new LinearLayout.LayoutParams(-1,Math.min(maxHeight,Math.max(dp(120),measureContent(content)))));Button close=button("Закрыть",false);add(body,close,46,12);close.setOnClickListener(v->d.dismiss());d.setContentView(body);d.show();if(d.getWindow()!=null){d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.getWindow().setStatusBarColor(BG);d.getWindow().setNavigationBarColor(BG);d.getWindow().setLayout(getResources().getDisplayMetrics().widthPixels-dp(24),-2);}return d;}
 
+ class WhiteRow{
+  final LinearLayout outer,info;final ImageView iv;final TextView name,pkg;final Switch toggle;
+  WhiteRow(){outer=column();outer.setPadding(0,dp(3),0,dp(3));LinearLayout r=row();r.setBackground(bg(SURFACE,10));r.setPadding(dp(10),dp(8),dp(10),dp(8));outer.addView(r);
+   iv=new ImageView(MainActivity.this);r.addView(iv,new LinearLayout.LayoutParams(dp(38),dp(38)));
+   info=column();info.setPadding(dp(10),0,dp(5),0);name=text("",15,FG);name.setMaxLines(2);info.addView(name);pkg=text("",11,MUTED);pkg.setMaxLines(1);pkg.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(pkg);r.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+   toggle=new Switch(MainActivity.this);r.addView(toggle);outer.setTag(this);
+  }
+ }
  void whitelistScreen(){
   final Dialog d=new Dialog(this);
   LinearLayout body=column();body.setBackgroundColor(BG);body.setPadding(dp(16),dp(16),dp(16),dp(12));
@@ -131,12 +139,12 @@ public class MainActivity extends Activity {
    public Object getItem(int p){return shown.get(p);}
    public long getItemId(int p){return p;}
    public View getView(int p,View old,ViewGroup parent){
-    Item i=shown.get(p);LinearLayout outer=column();outer.setPadding(0,dp(3),0,dp(3));LinearLayout r=row();r.setBackground(bg(SURFACE,10));r.setPadding(dp(10),dp(8),dp(10),dp(8));outer.addView(r);
-    ImageView iv=new ImageView(MainActivity.this);android.graphics.drawable.Drawable icon=icons.get(i.app.packageName);if(icon==null){icon=i.app.loadIcon(getPackageManager());icons.put(i.app.packageName,icon);}iv.setImageDrawable(icon);r.addView(iv,new LinearLayout.LayoutParams(dp(38),dp(38)));
-    LinearLayout info=column();info.setPadding(dp(10),0,dp(5),0);TextView name=text(i.name,15,FG);name.setMaxLines(2);info.addView(name);TextView pkg=text((Protection.system(i.app)?"Системное · ":"")+i.app.packageName,11,MUTED);pkg.setMaxLines(1);pkg.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(pkg);r.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-    Switch toggle=new Switch(MainActivity.this);toggle.setChecked(Protection.mode(MainActivity.this,i.app.packageName)==Protection.ALWAYS);toggle.setContentDescription("Постоянная защита: "+i.name);r.addView(toggle);
-    toggle.setOnCheckedChangeListener((v,checked)->{Protection.mode(MainActivity.this,i.app.packageName,checked?Protection.ALWAYS:Protection.AUTO);filter();apply[0].run();});
-    info.setOnClickListener(v->toggle.setChecked(!toggle.isChecked()));return outer;
+    Item i=shown.get(p);WhiteRow h=old!=null&&old.getTag() instanceof WhiteRow?(WhiteRow)old.getTag():new WhiteRow();
+    h.name.setText(i.name);h.pkg.setText((Protection.system(i.app)?"Системное · ":"")+i.app.packageName);
+    android.graphics.drawable.Drawable icon=icons.get(i.key);if(icon==null){try{icon=i.app.loadIcon(getPackageManager());icons.put(i.key,icon);}catch(Exception e){icon=getPackageManager().getDefaultActivityIcon();}}h.iv.setImageDrawable(icon);
+    h.toggle.setOnCheckedChangeListener(null);h.toggle.setChecked(Protection.mode(MainActivity.this,i.app.packageName)==Protection.ALWAYS);h.toggle.setContentDescription("Постоянная защита: "+i.name);
+    h.toggle.setOnCheckedChangeListener((v,checked)->{Protection.mode(MainActivity.this,i.app.packageName,checked?Protection.ALWAYS:Protection.AUTO);filter();apply[0].run();});
+    h.info.setOnClickListener(v->h.toggle.setChecked(!h.toggle.isChecked()));return h.outer;
    }
   };
   list.setAdapter(wa);
@@ -158,7 +166,7 @@ public class MainActivity extends Activity {
  }
  void chooseMode(Item i){if(Protection.hard(i.app,critical))return;LinearLayout c=column();add(c,text(i.name,16,FG),-2,0);String[] titles={"Автоматически","Всегда защищать","Не защищать"};int selected=Protection.mode(this,i.app.packageName);final Button[] buttons=new Button[3];for(int m=0;m<3;m++){buttons[m]=button((selected==m?"✓  ":"")+titles[m],selected==m);add(c,buttons[m],46,8);}Dialog d=panel("Режим защиты",c);for(int m=0;m<3;m++){final int mode=m;buttons[m].setOnClickListener(v->{Protection.mode(this,i.app.packageName,mode);filter();d.dismiss();});}}
  void details(Item i){LinearLayout c=column();add(c,text(i.app.packageName,12,MUTED),-2,0);add(c,text("ОЗУ (RSS): "+bytes(i.rss),16,FG),-2,10);TextView pss=text("PSS: "+(i.running?"проверка…":"нет данных"),14,MUTED);add(c,pss,-2,6);add(c,text("APK: "+bytes(i.apk),16,FG),-2,6);TextView full=text("Полный размер: проверка…",14,MUTED);add(c,full,-2,8);add(c,text(reason(i),14,ACCENT),-2,8);Button change=button("Изменить защиту",false);boolean manualSystem=Protection.manualSystemAllowed(this,i.app,critical);if(manualSystem)change.setText("Остановить вручную");change.setEnabled(manualSystem?(!busy&&service!=null):!Protection.hard(i.app,critical));add(c,change,46,8);Dialog d=panel(i.name,c);change.setOnClickListener(v->{d.dismiss();if(manualSystem)confirmSystemStop(i);else chooseMode(i);});
-  final ITasks memRemote=service;final boolean measure=i.running&&!busy&&memRemote!=null;detailsWorker.execute(()->{String value;try{StorageStats s=getSystemService(StorageStatsManager.class).queryStatsForPackage(i.app.storageUuid,i.app.packageName,android.os.Process.myUserHandle());value="Код: "+bytes(s.getAppBytes())+"\nДанные (включая кэш): "+bytes(s.getDataBytes())+"\nКэш: "+bytes(s.getCacheBytes())+"\nВсего: "+bytes(s.getAppBytes()+s.getDataBytes());}catch(Exception e){value="Полный размер недоступен. Разрешите статистику использования в настройках защиты.";}final String result=value;runOnUiThread(()->{if(d.isShowing()){full.setText(result);View scroll=(View)c.getParent();if(scroll instanceof ScrollView)scroll.getLayoutParams().height=Math.min(Math.round(getResources().getDisplayMetrics().heightPixels*0.68f),measureContent(c));if(scroll!=null)scroll.requestLayout();}});String measured="PSS: недоступно";if(measure&&!CleanupGate.busy())try{Protection.Proc proc=Protection.processes(memRemote.processes(),user).get(i.app.packageName);if(proc!=null&&proc.ids.size()<=8){long total=0;boolean valid=true;for(int pid:proc.ids){if(closed||CleanupGate.busy()||Thread.currentThread().isInterrupted()){valid=false;break;}long n=MemoryParser.pss(memRemote.memoryPss(pid));if(n<0){valid=false;break;}total+=n;}Protection.Proc after=Protection.processes(memRemote.processes(),user).get(i.app.packageName);if(valid&&after!=null&&new HashSet<>(after.ids).equals(new HashSet<>(proc.ids)))measured="PSS: "+bytes(total)+" (снимок)";}}catch(Exception ignored){}final String label=measured;runOnUiThread(()->{if(d.isShowing())pss.setText(label);});});
+  final ITasks memRemote=service;final boolean measure=i.running&&!busy&&memRemote!=null;detailsWorker.execute(()->{String value;try{StorageStats s=getSystemService(StorageStatsManager.class).queryStatsForPackage(i.app.storageUuid,i.app.packageName,android.os.Process.myUserHandle());value="Код: "+bytes(s.getAppBytes())+"\nДанные (включая кэш): "+bytes(s.getDataBytes())+"\nКэш: "+bytes(s.getCacheBytes())+"\nВсего: "+bytes(s.getAppBytes()+s.getDataBytes());}catch(Exception e){value="Полный размер недоступен. Разрешите статистику использования в настройках защиты.";}final String result=value;runOnUiThread(()->{if(d.isShowing()){full.setText(result);View scroll=(View)c.getParent();if(scroll instanceof ScrollView)scroll.getLayoutParams().height=Math.min(Math.round(getResources().getDisplayMetrics().heightPixels*0.68f),measureContent(c));if(scroll!=null)scroll.requestLayout();}});String measured="PSS: недоступно";if(measure&&!CleanupGate.busy())try{Protection.Proc proc=Protection.forApp(Protection.processes(memRemote.processes(),user),i.app);if(proc!=null&&proc.ids.size()<=8){long total=0;boolean valid=true;for(int pid:proc.ids){if(closed||CleanupGate.busy()||Thread.currentThread().isInterrupted()){valid=false;break;}long n=MemoryParser.pss(memRemote.memoryPss(pid));if(n<0){valid=false;break;}total+=n;}Protection.Proc after=Protection.forApp(Protection.processes(memRemote.processes(),user),i.app);if(valid&&after!=null&&new HashSet<>(after.ids).equals(new HashSet<>(proc.ids)))measured="PSS: "+bytes(total)+" (снимок)";}}catch(Exception ignored){}final String label=measured;runOnUiThread(()->{if(d.isShowing())pss.setText(label);});});
  }
  void preview(){if(busy||service==null)return;ArrayList<Item> targets=new ArrayList<>();for(Item i:items)if(i.running&&!blocked(i))targets.add(i);if(targets.isEmpty()){status.setText("Нет доступных фоновых приложений");return;}LinearLayout c=column();add(c,text("Будет проверено и остановлено до "+targets.size()+" приложений. Защита повторно проверяется перед каждой остановкой. Уведомления и фоновые задачи могут прерваться.",14,FG),-2,0);Button go=button("Очистить · "+targets.size(),true);add(c,go,48,12);Dialog d=panel("Очистка фона",c);go.setOnClickListener(v->{d.dismiss();stop(targets);});}
  long available(){ActivityManager.MemoryInfo m=new ActivityManager.MemoryInfo();getSystemService(ActivityManager.class).getMemoryInfo(m);return m.availMem;}
@@ -176,7 +184,7 @@ public class MainActivity extends Activity {
     if(snapshot.active==null||snapshot.recent==null)error="Защита: данные открытых задач недоступны";
     else for(ApplicationInfo a:getPackageManager().getInstalledApplications(0)){
      if(closed||cancelRequested||Thread.currentThread().isInterrupted())break;
-     if(!running.containsKey(a.packageName)||!RecommendedApps.contains(a.packageName)||!Protection.system(a))continue;
+     if(Protection.forApp(running,a)==null||!RecommendedApps.contains(a.packageName)||!Protection.system(a))continue;
      if(!Protection.recommendedAllowed(this,a,hard,snapshot)){skip++;continue;}
      try{String r=Protection.stopRecommended(this,remote,a,user);if(r.trim().isEmpty())ok++;else if(r.startsWith("SKIP"))skip++;else fail++;}catch(Exception e){fail++;}
     }
@@ -203,9 +211,10 @@ public class MainActivity extends Activity {
    CleanupGate.Lease lease=CleanupGate.acquire();if(lease==null){finishOperation("Очистка уже выполняется через шторку");return;}
    int ok=0,skip=0,fail=0;long before=available();Set<String> seen=new HashSet<>(),accepted=new HashSet<>();String check="";
    try(CleanupGate.Lease ignored=lease){
+    Map<String,Protection.Proc> current=Collections.emptyMap();if(!manualSystem)try{current=Protection.processes(remote.processes(),user);}catch(Exception e){finishOperation("Очистка отменена: не удалось проверить процессы");return;}
     for(Item i:ordered){
      if(closed||cancelRequested||Thread.currentThread().isInterrupted())break;
-     if(!seen.add(i.app.packageName))continue;
+     if(!seen.add(i.app.packageName))continue;if(!manualSystem&&Protection.forApp(current,i.app)==null){skip++;continue;}
      try{String r=manualSystem?Protection.stopSystemManually(this,remote,i.app,user):Protection.stop(this,remote,i.app,user);if(r.trim().isEmpty()){ok++;accepted.add(i.app.packageName);}else if(r.startsWith("SKIP"))skip++;else fail++;}
      catch(Exception e){fail++;if(e instanceof android.os.DeadObjectException)break;}
     }

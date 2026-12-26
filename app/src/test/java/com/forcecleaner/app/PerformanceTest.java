@@ -14,5 +14,6 @@ public class PerformanceTest {
   assertEquals(-1,MemoryParser.pss("MEMINFO in pid 42\n TOTAL RSS: 4321"));
  }
  @Test public void uidFormats(){assertEquals(10123,MemoryParser.uid("u0_a123"));assertEquals(110123,MemoryParser.uid("u1_a123"));assertEquals(10123,MemoryParser.uid("10123"));assertEquals(-1,MemoryParser.uid("u0_i123"));}
+ @Test public void partialDiagnosticsFailClosed(){assertNull(TaskSnapshot.visible("ACTIVITY MANAGER VISIBLE ACTIVITIES\n packageName=com.example.game\n Permission Denial"));assertNull(TaskSnapshot.recent("ACTIVITY MANAGER RECENT TASKS\n * Recent #0: Task{}\n realActivity=com.example.chat/.Main\n DUMP TIMEOUT"));}
  @Test public void incompleteRecents(){assertNull(TaskSnapshot.recent("ACTIVITY MANAGER RECENT TASKS\nunexpected"));assertNotNull(TaskSnapshot.recent("ACTIVITY MANAGER RECENT TASKS\n (nothing)"));}
 }

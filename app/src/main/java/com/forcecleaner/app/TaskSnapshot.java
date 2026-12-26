@@ -11,20 +11,21 @@ final class TaskSnapshot {
   for(Pattern p:Arrays.asList(COMPONENT,PACKAGE)){Matcher m=p.matcher(line);while(m.find())result.add(m.group(1));}
   return result;
  }
+ static boolean invalid(String raw){if(raw==null)return true;String x=raw.toLowerCase(Locale.ROOT);return x.startsWith("error:")||x.contains("permission denial")||x.contains("permission denied")||x.contains("dump timeout")||x.contains("timed out")||x.contains("dumping timed out");}
  static Set<String> visible(String raw) {
-  if(raw==null||raw.startsWith("ERROR:")||!raw.contains("ACTIVITY MANAGER VISIBLE ACTIVITIES"))return null;
+  if(invalid(raw)||!raw.contains("ACTIVITY MANAGER VISIBLE ACTIVITIES"))return null;
   Set<String> set=packages(raw);
   return set.isEmpty()&&!raw.contains("(nothing)")?null:set;
  }
  // Android versions without the visible command: conservatively protect every activity in the stack.
  static Set<String> olderActivities(String raw) {
-  if(raw==null||raw.startsWith("ERROR:")||!raw.contains("ACTIVITY MANAGER ACTIVITIES"))return null;
+  if(invalid(raw)||!raw.contains("ACTIVITY MANAGER ACTIVITIES"))return null;
   Set<String> result=new HashSet<>();
   for(String line:raw.split("\\n"))if(line.contains("ActivityRecord{"))result.addAll(packages(line));
   return result.isEmpty()?null:result;
  }
  static Set<String> recent(String raw) {
-  if(raw==null||raw.startsWith("ERROR:")||!raw.contains("ACTIVITY MANAGER RECENT TASKS"))return null;
+  if(invalid(raw)||!raw.contains("ACTIVITY MANAGER RECENT TASKS"))return null;
   Set<String> all=new HashSet<>(), current=null;
   for(String line:raw.split("\\n")){
    if(RECENT.matcher(line).matches()){

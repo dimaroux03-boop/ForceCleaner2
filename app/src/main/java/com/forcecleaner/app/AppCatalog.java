@@ -17,19 +17,18 @@ final class AppCatalog {
   List<ApplicationInfo> apps=pm.getInstalledApplications(0);
   Map<String,Entry> next=new HashMap<>();
   String locale=Locale.getDefault().toLanguageTag();
-  synchronized(LOCK){
+  Map<String,Entry> previousEntries; synchronized(LOCK){previousEntries=new HashMap<>(cache);}
    for(ApplicationInfo a:apps){
     File base=new File(a.sourceDir==null?"":a.sourceDir);
     String key=a.packageName+"|"+locale+"|"+a.sourceDir+"|"+base.lastModified()+"|"+base.length()+"|"+Arrays.toString(a.splitSourceDirs);
-    Entry previous=cache.get(a.packageName);
+    Entry previous=previousEntries.get(a.packageName);
     String name;long size;
     if(previous!=null&&key.equals(previous.key)){name=previous.name;size=previous.apk;}
     else{try{name=a.loadLabel(pm).toString();}catch(Exception e){name=a.packageName;}
      size=base.length();if(a.splitSourceDirs!=null)for(String path:a.splitSourceDirs)size+=new File(path).length();if(size<=0)size=-1;}
     next.put(a.packageName,new Entry(a,name,size,key));
    }
-   cache.clear();cache.putAll(next);
-   return new ArrayList<>(cache.values());
-  }
+   synchronized(LOCK){cache.clear();cache.putAll(next);}
+   return new ArrayList<>(next.values());
  }
 }
