@@ -1,15 +1,15 @@
 <resources>
  <style name="CleanerTheme" parent="android:style/Theme.Material.NoActionBar">
- <item name="android:colorAccent">#A0C9B8</item>
- <item name="android:windowBackground">#101312</item>
- <item name="android:colorBackground">#101312</item>
- <item name="android:colorBackgroundFloating">#1A201D</item>
- <item name="android:statusBarColor">#101312</item>
- <item name="android:navigationBarColor">#101312</item>
+ <item name="android:colorAccent">#D0D0D0</item>
+ <item name="android:windowBackground">#000000</item>
+ <item name="android:colorBackground">#000000</item>
+ <item name="android:colorBackgroundFloating">#101010</item>
+ <item name="android:statusBarColor">#000000</item>
+ <item name="android:navigationBarColor">#000000</item>
  <item name="android:windowLightStatusBar">false</item>
  <item name="android:windowLightNavigationBar">false</item>
  <item name="android:fontFamily">sans</item>
- <item name="android:textColorPrimary">#E3E8E5</item>
- <item name="android:textColorSecondary">#A4AFA9</item>
+ <item name="android:textColorPrimary">#EEEEEE</item>
+ <item name="android:textColorSecondary">#A0A0A0</item>
  </style>
 </resources>
