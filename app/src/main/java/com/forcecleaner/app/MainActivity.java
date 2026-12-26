@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
  final ArrayList<Item> items=new ArrayList<>(),visible=new ArrayList<>();
  final android.util.LruCache<String,android.graphics.drawable.Drawable> icons=new android.util.LruCache<>(96);
  ITasks service; boolean busy,bound; volatile boolean closed; int user,sort,scope;
- TextView status,ram,summary; EditText search; Button refresh,clean,settings,filterButton,whiteButton; LinearLayout filterPanel; ScrollView filterScroll; TextView filterSummary; ProgressBar memoryBar; Adapter adapter;
+ TextView status,ram,summary; EditText search; Button refresh,clean,settings,filterButton,whiteButton,recommendedButton; LinearLayout filterPanel; ScrollView filterScroll; TextView filterSummary; ProgressBar memoryBar; Adapter adapter;
  Set<String> critical=Collections.emptySet();
  TaskSnapshot.State tasks=new TaskSnapshot.State(null,null);
  String completion="";
@@ -45,21 +45,21 @@ public class MainActivity extends Activity {
  void add(LinearLayout parent,View child,int height,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,height<0?height:dp(height));p.topMargin=dp(margin);parent.addView(child,p);}
  void pair(LinearLayout parent,View a,View b){parent.addView(a,new LinearLayout.LayoutParams(0,dp(46),1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(46),1);p.leftMargin=dp(8);parent.addView(b,p);}
  String bytes(long value){return value<0?"—":Formatter.formatShortFileSize(this,value);}
- void ramInfo(){ActivityManager.MemoryInfo m=new ActivityManager.MemoryInfo();getSystemService(ActivityManager.class).getMemoryInfo(m);ram.setText("ОЗУ: "+bytes(m.totalMem-m.availMem)+" / "+bytes(m.totalMem)+" · доступно "+bytes(m.availMem));if(memoryBar!=null)memoryBar.setProgress(m.totalMem>0?(int)(100.0*(m.totalMem-m.availMem)/m.totalMem):0);}
- void setBusy(boolean b){busy=b;refresh.setEnabled(!b);clean.setEnabled(!b&&service!=null);if(adapter!=null)adapter.notifyDataSetChanged();}
- void disconnect(String message){service=null;bound=false;tasks=new TaskSnapshot.State(null,null);if(!closed){status.setText(message);clean.setEnabled(false);if(adapter!=null)adapter.notifyDataSetChanged();}}
+ void ramInfo(){ActivityManager.MemoryInfo m=new ActivityManager.MemoryInfo();getSystemService(ActivityManager.class).getMemoryInfo(m);ram.setText(bytes(m.totalMem-m.availMem)+" / "+bytes(m.totalMem));if(memoryBar!=null)memoryBar.setProgress(m.totalMem>0?(int)(100.0*(m.totalMem-m.availMem)/m.totalMem):0);}
+ void setBusy(boolean b){busy=b;refresh.setEnabled(!b);clean.setEnabled(!b&&service!=null);if(recommendedButton!=null)recommendedButton.setEnabled(!b&&service!=null);if(adapter!=null)adapter.notifyDataSetChanged();}
+ void disconnect(String message){service=null;bound=false;tasks=new TaskSnapshot.State(null,null);if(!closed){status.setText(message);clean.setEnabled(false);if(recommendedButton!=null)recommendedButton.setEnabled(false);if(adapter!=null)adapter.notifyDataSetChanged();}}
  @Override public void onCreate(Bundle b){super.onCreate(b);user=android.os.Process.myUid()/100000;
   LinearLayout root=column();root.setBackgroundColor(BG);root.setPadding(dp(16),dp(8),dp(16),dp(6));root.setFocusableInTouchMode(true);setContentView(root);root.requestFocus();
   getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
   TextView title=text("ZetCleaner",27,FG);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);LinearLayout header=row();header.addView(title,new LinearLayout.LayoutParams(0,-2,1));header.addView(text("1.0",11,MUTED));root.addView(header);
   status=text("Подключение Shizuku…",12,MUTED);add(root,status,-2,5);
-  LinearLayout card=column();card.setPadding(dp(12),dp(11),dp(12),dp(11));card.setBackground(bg(SURFACE,12));ram=text("",14,FG);card.addView(ram);memoryBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);memoryBar.setMax(100);memoryBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));memoryBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(CONTROL));add(card,memoryBar,4,9);summary=text("",12,MUTED);add(card,summary,-2,8);add(root,card,-2,12);ramInfo();
+  LinearLayout card=column();card.setPadding(dp(12),dp(11),dp(12),dp(11));card.setBackground(bg(SURFACE,12));card.addView(text("Оперативная память",11,MUTED));ram=text("",19,FG);ram.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));add(card,ram,-2,6);memoryBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);memoryBar.setMax(100);memoryBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));memoryBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(CONTROL));add(card,memoryBar,4,9);summary=text("",12,MUTED);add(card,summary,-2,8);add(root,card,-2,12);ramInfo();
   refresh=button("Обновить",false);clean=button("Очистить фон",true);clean.setEnabled(false);LinearLayout actions=row();pair(actions,refresh,clean);add(root,actions,-2,8);
   refresh.setOnClickListener(v->{if(service==null)connect();reload();});clean.setOnClickListener(v->preview());
-  whiteButton=button("Белый список · "+Protection.set(this,"whitelist").size(),false);settings=button("Настройки",false);LinearLayout second=row();pair(second,whiteButton,settings);add(root,second,-2,6);whiteButton.setOnClickListener(v->whitelistScreen());sort=Protection.prefs(this).getInt("sort",0);if(sort<0||sort>2)sort=0;scope=Protection.prefs(this).getInt("scope",0);if(scope<0||scope>2)scope=0;
+  whiteButton=button("Белый список · "+Protection.set(this,"whitelist").size(),false);settings=button("Настройки",false);LinearLayout second=row();pair(second,whiteButton,settings);add(root,second,-2,6);recommendedButton=button("Очистить рекомендуемые",false);recommendedButton.setEnabled(false);add(root,recommendedButton,44,6);recommendedButton.setOnClickListener(v->cleanRecommended());whiteButton.setOnClickListener(v->whitelistScreen());sort=Protection.prefs(this).getInt("sort",0);if(sort<0||sort>2)sort=0;scope=Protection.prefs(this).getInt("scope",0);if(scope<0||scope>2)scope=0;
   settings.setOnClickListener(v->protectionSettings());
   search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setTextColor(FG);search.setHintTextColor(MUTED);search.setHint("Поиск приложений");search.setPadding(dp(12),0,dp(12),0);search.setBackground(bg(SURFACE,10));add(root,search,44,8);
-  LinearLayout filterHeader=row();filterSummary=text("",11,MUTED);filterSummary.setMaxLines(2);filterHeader.addView(filterSummary,new LinearLayout.LayoutParams(0,-2,1));filterButton=button("Фильтр  ▾",false);filterHeader.addView(filterButton,new LinearLayout.LayoutParams(dp(96),dp(44)));add(root,filterHeader,-2,5);
+  LinearLayout filterHeader=row();filterSummary=text("",11,MUTED);filterSummary.setMaxLines(2);filterHeader.addView(filterSummary,new LinearLayout.LayoutParams(0,-2,1));filterButton=button("Фильтр  ▾",false);filterHeader.addView(filterButton,new LinearLayout.LayoutParams(dp(96),dp(44)));add(root,filterHeader,-2,8);
   filterPanel=column();filterPanel.setBackground(bg(SURFACE,12));filterPanel.setPadding(dp(12),dp(10),dp(12),dp(8));
   filterPanel.addView(text("ОТОБРАЖЕНИЕ",11,MUTED));
   RadioGroup scopes=new RadioGroup(this);scopes.setOrientation(RadioGroup.VERTICAL);
@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
   Button apply=button("Готово",true);add(filterPanel,apply,44,5);filterScroll=new ScrollView(this);filterScroll.setFillViewport(false);filterScroll.addView(filterPanel);add(root,filterScroll,Math.min(330,(int)(getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density*0.40f)),5);filterScroll.setVisibility(View.GONE);
   scopes.setOnCheckedChangeListener((g,id)->{scope=id-1000;saveFilters();});sorts.setOnCheckedChangeListener((g,id)->{sort=id-1010;saveFilters();});
   filterButton.setOnClickListener(v->toggleFilter());apply.setOnClickListener(v->toggleFilter());updateFilterLabel();
-  ListView list=new ListView(this);list.setDivider(null);list.setClipToPadding(false);list.setPadding(0,dp(4),0,0);root.addView(list,new LinearLayout.LayoutParams(-1,0,1));adapter=new Adapter();list.setAdapter(adapter);
+  ListView list=new ListView(this);list.setDivider(null);list.setClipToPadding(false);list.setPadding(0,dp(4),0,0);root.addView(list,new LinearLayout.LayoutParams(-1,0,1));TextView noApps=text("Нет приложений по выбранному фильтру",13,MUTED);noApps.setGravity(Gravity.CENTER);root.addView(noApps,new LinearLayout.LayoutParams(-1,0,1));list.setEmptyView(noApps);adapter=new Adapter();list.setAdapter(adapter);
   search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){filter();}public void afterTextChanged(Editable e){}});
   Shizuku.addRequestPermissionResultListener(permission);Shizuku.addBinderDeadListener(dead);Shizuku.addBinderReceivedListenerSticky(received);
   reload();
@@ -98,10 +98,10 @@ public class MainActivity extends Activity {
    status.setText(service==null?"Shizuku не подключён":(completion.isEmpty()?"":completion+" · ")+(issue.isEmpty()?(tasks.active==null||tasks.recent==null?"Часть данных задач недоступна":"Shizuku подключён"):issue));completion="";
    if(remote!=service&&service!=null)reload();});
  });}
- String reason(Item i){if(Protection.essential(i.app,critical))return "Критический компонент";if(Protection.system(i.app))return Protection.manualSystemAllowed(this,i.app,critical)?"Системная защита · вручную":"Системная защита · белый список";int m=Protection.mode(this,i.app.packageName);if(m==Protection.ALWAYS)return "Защищено вручную";if(m==Protection.NEVER)return "Без защиты";String p=i.app.packageName;if(Protection.active(this)&&tasks.active!=null&&tasks.active.contains(p))return "Открытое окно";if(Protection.recent(this)&&tasks.recent!=null&&tasks.recent.contains(p))return "Недавняя задача";if(Protection.active(this)&&tasks.active==null||Protection.recent(this)&&tasks.recent==null)return "Защита: нет данных задач";return i.running?"Фоновый процесс":"Не обнаружено";}
+ String reason(Item i){if(Protection.essential(i.app,critical))return "Критический компонент";if(Protection.system(i.app))return Protection.manualSystemAllowed(this,i.app,critical)?(RecommendedApps.contains(i.app.packageName)?"Рекомендуемое · системное":"Системная защита · вручную"):"В белом списке";int m=Protection.mode(this,i.app.packageName);if(m==Protection.ALWAYS)return "Защищено вручную";if(m==Protection.NEVER)return "Без защиты";String p=i.app.packageName;if(Protection.active(this)&&tasks.active!=null&&tasks.active.contains(p))return "Открытое окно";if(Protection.recent(this)&&tasks.recent!=null&&tasks.recent.contains(p))return "Недавняя задача";if(Protection.active(this)&&tasks.active==null||Protection.recent(this)&&tasks.recent==null)return "Защита: нет данных задач";return i.running?"Фоновый процесс":"Не обнаружено";}
  boolean blocked(Item i){return Protection.blocked(this,i.app,critical,tasks);}
  void filter(){if(adapter==null)return;if(whiteButton!=null)whiteButton.setText("Белый список · "+Protection.set(this,"whitelist").size());String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);visible.clear();int running=0,protectedCount=0;for(Item i:items){if(i.running){running++;if(blocked(i))protectedCount++;}boolean sys=(i.app.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0;boolean shown=scope==1||(scope==2?sys:!sys&&i.running);if(shown&&(i.name.toLowerCase(Locale.ROOT).contains(q)||i.app.packageName.toLowerCase(Locale.ROOT).contains(q)))visible.add(i);}
-  Comparator<Item> byName=Comparator.comparing(i->i.name.toLowerCase(Locale.ROOT));visible.sort(sort==0?Comparator.<Item>comparingLong(i->i.rss).reversed().thenComparing(byName):sort==1?Comparator.<Item>comparingLong(i->i.apk).reversed().thenComparing(byName):byName);summary.setText("Запущено: "+running+"  ·  Защита: "+protectedCount+"  ·  Очистка: "+(running-protectedCount));adapter.notifyDataSetChanged();}
+  Comparator<Item> byName=Comparator.comparing(i->i.name.toLowerCase(Locale.ROOT));visible.sort(sort==0?Comparator.<Item>comparingLong(i->i.rss).reversed().thenComparing(byName):sort==1?Comparator.<Item>comparingLong(i->i.apk).reversed().thenComparing(byName):byName);summary.setText("Запущено "+running+"  ·  Защищено "+protectedCount+"  ·  Доступно "+(running-protectedCount));adapter.notifyDataSetChanged();}
  void updateFilterLabel(){if(filterSummary!=null)filterSummary.setText(new String[]{"Запущенные","Все приложения","Системные"}[scope]+"  ·  "+new String[]{"ОЗУ ↓","APK ↓","А — Я"}[sort]);}
  void saveFilters(){Protection.prefs(this).edit().putInt("scope",scope).putInt("sort",sort).apply();updateFilterLabel();filter();}
  void toggleFilter(){boolean open=filterScroll.getVisibility()!=View.VISIBLE;filterScroll.setVisibility(open?View.VISIBLE:View.GONE);filterButton.setText(open?"Фильтр  ▴":"Фильтр  ▾");if(open){((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);search.clearFocus();}}
@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
    public View getView(int p,View old,ViewGroup parent){
     Item i=shown.get(p);LinearLayout outer=column();outer.setPadding(0,dp(3),0,dp(3));LinearLayout r=row();r.setBackground(bg(SURFACE,10));r.setPadding(dp(10),dp(8),dp(10),dp(8));outer.addView(r);
     ImageView iv=new ImageView(MainActivity.this);android.graphics.drawable.Drawable icon=icons.get(i.app.packageName);if(icon==null){icon=i.app.loadIcon(getPackageManager());icons.put(i.app.packageName,icon);}iv.setImageDrawable(icon);r.addView(iv,new LinearLayout.LayoutParams(dp(38),dp(38)));
-    LinearLayout info=column();info.setPadding(dp(10),0,dp(5),0);TextView name=text(i.name,15,FG);name.setMaxLines(2);info.addView(name);TextView pkg=text(i.app.packageName,11,MUTED);pkg.setMaxLines(1);pkg.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(pkg);r.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+    LinearLayout info=column();info.setPadding(dp(10),0,dp(5),0);TextView name=text(i.name,15,FG);name.setMaxLines(2);info.addView(name);TextView pkg=text((Protection.system(i.app)?"Системное · ":"")+i.app.packageName,11,MUTED);pkg.setMaxLines(1);pkg.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(pkg);r.addView(info,new LinearLayout.LayoutParams(0,-2,1));
     Switch toggle=new Switch(MainActivity.this);toggle.setChecked(Protection.mode(MainActivity.this,i.app.packageName)==Protection.ALWAYS);toggle.setContentDescription("Постоянная защита: "+i.name);r.addView(toggle);
     toggle.setOnCheckedChangeListener((v,checked)->{Protection.mode(MainActivity.this,i.app.packageName,checked?Protection.ALWAYS:Protection.AUTO);filter();apply[0].run();});
     info.setOnClickListener(v->toggle.setChecked(!toggle.isChecked()));return outer;
@@ -140,7 +140,7 @@ public class MainActivity extends Activity {
   d.setContentView(body);d.show();if(d.getWindow()!=null){d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.getWindow().setStatusBarColor(BG);d.getWindow().setNavigationBarColor(BG);d.getWindow().setLayout(-1,-1);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
   body.setFocusableInTouchMode(true);body.requestFocus();
   // Independent of process enumeration and Shizuku availability.
-  worker.execute(()->{try{PackageManager pm=getPackageManager();Set<String> hard=Protection.critical(this);ArrayList<Item> found=new ArrayList<>();for(ApplicationInfo a:pm.getInstalledApplications(0)){if(Protection.hard(a,hard))continue;Item i=new Item();i.app=a;i.name=a.loadLabel(pm).toString();found.add(i);}found.sort(Comparator.comparing(i->i.name.toLowerCase(Locale.ROOT)));runOnUiThread(()->{if(!closed&&d.isShowing()){candidates.addAll(found);apply[0].run();}});}catch(Exception e){runOnUiThread(()->{if(d.isShowing())empty.setText("Не удалось загрузить список приложений");});}});
+  worker.execute(()->{try{PackageManager pm=getPackageManager();Set<String> hard=Protection.critical(this);ArrayList<Item> found=new ArrayList<>();for(ApplicationInfo a:pm.getInstalledApplications(0)){if(Protection.essential(a,hard))continue;Item i=new Item();i.app=a;i.name=a.loadLabel(pm).toString();found.add(i);}found.sort(Comparator.comparing(i->i.name.toLowerCase(Locale.ROOT)));runOnUiThread(()->{if(!closed&&d.isShowing()){candidates.addAll(found);apply[0].run();}});}catch(Exception e){runOnUiThread(()->{if(d.isShowing())empty.setText("Не удалось загрузить список приложений");});}});
  }
 
  void protectionSettings(){LinearLayout c=column();Switch a=new Switch(this);a.setText("Защищать открытые окна");a.setTextColor(FG);a.setChecked(Protection.active(this));add(c,a,48,0);Switch r=new Switch(this);r.setText("Защищать недавние задачи");r.setTextColor(FG);r.setChecked(Protection.recent(this));add(c,r,48,4);
@@ -157,6 +157,28 @@ public class MainActivity extends Activity {
  }
  void preview(){if(busy||service==null)return;ArrayList<Item> targets=new ArrayList<>();for(Item i:items)if(i.running&&!blocked(i))targets.add(i);if(targets.isEmpty()){status.setText("Нет доступных фоновых приложений");return;}LinearLayout c=column();add(c,text("Будет проверено и остановлено до "+targets.size()+" приложений. Защита повторно проверяется перед каждой остановкой. Уведомления и фоновые задачи могут прерваться.",14,FG),-2,0);Button go=button("Очистить · "+targets.size(),true);add(c,go,48,12);Dialog d=panel("Очистка фона",c);go.setOnClickListener(v->{d.dismiss();stop(targets);});}
  long available(){ActivityManager.MemoryInfo m=new ActivityManager.MemoryInfo();getSystemService(ActivityManager.class).getMemoryInfo(m);return m.availMem;}
+ void cleanRecommended(){
+  if(busy||service==null||closed)return;
+  setBusy(true);status.setText("Проверка рекомендуемых приложений…");ITasks remote=service;
+  worker.execute(()->{
+   int ok=0,skip=0,fail=0;long before=available();String error=null;
+   try{
+    Map<String,Protection.Proc> running=Protection.processes(remote.processes(),user);
+    TaskSnapshot.State snapshot=TaskSnapshot.State.decode(remote.tasks());
+    Set<String> hard=Protection.critical(this);
+    if(snapshot.active==null||snapshot.recent==null)error="Защита: данные открытых задач недоступны";
+    else for(ApplicationInfo a:getPackageManager().getInstalledApplications(0)){
+     if(closed||Thread.currentThread().isInterrupted())break;
+     if(!running.containsKey(a.packageName)||!RecommendedApps.contains(a.packageName)||!Protection.system(a))continue;
+     if(!Protection.recommendedAllowed(this,a,hard,snapshot)){skip++;continue;}
+     try{String r=Protection.stopRecommended(this,remote,a,user);if(r.trim().isEmpty())ok++;else if(r.startsWith("SKIP"))skip++;else fail++;}catch(Exception e){fail++;}
+    }
+   }catch(Exception e){error="Не удалось проверить рекомендуемые приложения";}
+   long delta=available()-before;
+   final String result=error!=null?error:ok==0&&skip==0&&fail==0?"Нет запущенных рекомендуемых приложений":"Рекомендуемые: "+ok+" · пропуск: "+skip+" · ошибки: "+fail+" · ОЗУ "+(delta>=0?"+":"−")+bytes(Math.abs(delta));
+   runOnUiThread(()->{if(closed)return;completion=result;setBusy(false);reload();});
+  });
+ }
  void confirmSystemStop(Item i){
   if(busy||service==null||closed||!Protection.manualSystemAllowed(this,i.app,critical))return;
   LinearLayout c=column();add(c,text(i.name,16,FG),-2,0);

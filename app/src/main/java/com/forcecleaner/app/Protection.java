@@ -31,6 +31,15 @@ final class Protection {
   return system(a)&&!essential(a,critical)&&mode(c,a.packageName)!=ALWAYS;
  }
  // Explicit one-package confirmation only. Never used by bulk cleanup or the quick-settings tile.
+ static boolean recommendedAllowed(Context c,ApplicationInfo a,Set<String> critical,TaskSnapshot.State state){
+  return RecommendedApps.contains(a.packageName)&&manualSystemAllowed(c,a,critical)&&!state.blocked(a.packageName,true,true);
+ }
+ static String stopRecommended(Context c,ITasks remote,ApplicationInfo a,int user)throws Exception{
+  ApplicationInfo current;
+  try{current=c.getPackageManager().getApplicationInfo(a.packageName,0);}catch(PackageManager.NameNotFoundException e){return "SKIP: removed";}
+  if(!RecommendedApps.contains(current.packageName)||!manualSystemAllowed(c,current,critical(c)))return "SKIP: not recommended or protected";
+  return remote.stopGuarded(current.packageName,user,true,true);
+ }
  static String stopSystemManually(Context c,ITasks remote,ApplicationInfo a,int user)throws Exception{
   ApplicationInfo current;
   try{current=c.getPackageManager().getApplicationInfo(a.packageName,0);}catch(PackageManager.NameNotFoundException e){return "SKIP: removed";}
